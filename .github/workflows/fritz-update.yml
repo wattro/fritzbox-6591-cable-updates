@@ -1,0 +1,44 @@
+
+name: FRITZ!OS Update Check
+
+on:
+  schedule:
+    - cron: '6 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  check-update:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check firmware and publish release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          URL="https://download.avm.de/fritzbox/fritzbox-6591-cable/deutschland/fritz.os/"
+
+          VERSION=$(curl -fsSL "$URL" \
+            | grep -oE 'FRITZ\.Box_6591_Cable-[0-9.]+\.image' \
+            | sed -E 's/FRITZ\.Box_6591_Cable-([0-9.]+)\.image/\1/' \
+            | sort -Vu | tail -1)
+
+          test -n "$VERSION"
+          TAG="v${VERSION}"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "No new firmware."
+          else
+            gh release create "$TAG" \
+              --title "FRITZ!OS $VERSION" \
+              --notes "New firmware: $VERSION
+
+          Download: $URL
+
+          Changelog: ${URL}info_de.txt"
+          fi
